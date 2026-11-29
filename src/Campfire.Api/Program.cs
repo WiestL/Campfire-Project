@@ -1,13 +1,16 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Campfire.Api.Data;
 using Campfire.Api.Options;
 using Campfire.Api.Payments;
 using Campfire.Api.Services;
 using Campfire.Api.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 using Stripe;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -72,6 +75,26 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
 });
 
+// Throttles brute-force/credential-stuffing attempts against login, keyed by
+// client IP since the endpoint is unauthenticated. Scoped to login only, not
+// register: password guessing against one account is the real brute-force
+// risk here, whereas account creation is already self-limiting (each attempt
+// needs a distinct, unused email) and a blanket limit on it broke concurrent
+// System-test registrations sharing one local IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = 20,
+                QueueLimit = 0,
+            }));
+});
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -85,15 +108,29 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference(); // interactive docs UI at /scalar, reading the /openapi/v1.json above
+}
+else
+{
+    app.UseHsts();
 }
 
 app.UseHttpsRedirection();
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "same-origin";
+    await next();
+});
 
 // No app.UseStaticFiles(): media under wwwroot/media is served only through
 // MediaController, which enforces the signed-URL check. Wiring the static
 // files middleware here would let anyone bypass that check entirely.
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 

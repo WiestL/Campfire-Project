@@ -91,6 +91,44 @@ dotnet user-secrets set "Cdn:SigningKey" "your-pull-zone-token-auth-key"
 Signed URLs default to a 1-hour expiry (`Cdn:UrlExpirySeconds`), generated fresh
 on every `/api/content` response rather than stored statically.
 
+## API documentation
+
+Interactive docs are available in development only (gated behind
+`app.Environment.IsDevelopment()`, not exposed in production):
+
+- Raw OpenAPI document: `https://localhost:7058/openapi/v1.json`
+- Browsable UI (Scalar): `https://localhost:7058/scalar/v1`
+
+## Deployment
+
+There's no hosted deployment for this project; it's run locally for
+development and grading. To run it as a long-lived deployment rather than
+`dotnet run`/`npm run dev`, the moving pieces are:
+
+- **Database**: a real PostgreSQL instance (not the dev Docker container).
+  Run migrations with `dotnet dotnet-ef database update` against it before
+  first start.
+- **API**: publish with `dotnet publish src/Campfire.Api -c Release`, then
+  run the resulting `Campfire.Api.dll` with Kestrel behind a reverse proxy
+  (nginx/IIS) that terminates TLS, or with Kestrel's own HTTPS binding
+  configured. Set `ASPNETCORE_ENVIRONMENT=Production` so Swagger/Scalar stay
+  disabled and `UseHsts()` kicks in.
+- **Secrets**: every value left blank in `appsettings.json` (Stripe keys,
+  JWT signing key, CDN signing key, Admin seed credentials) must be supplied
+  via real environment variables or a secrets manager in production, never
+  committed. `dotnet user-secrets` is a local-dev-only mechanism and does not
+  apply to a deployed instance.
+- **Frontend**: `npm run build` in `src/Campfire.Client` produces static
+  assets (`dist/`) to serve from any static host or CDN; point it at the
+  deployed API's real origin instead of the dev proxy in `vite.config.ts`.
+- **Stripe webhook**: point the webhook endpoint at the real deployed
+  `https://<your-domain>/api/stripe/webhook` URL in the Stripe Dashboard
+  (not the Stripe CLI, which is a local-dev-only tool) and use that
+  endpoint's own signing secret.
+- **CDN**: switch `Cdn:Provider` to `Bunny` with real Storage/Pull Zone
+  credentials; the `Local` provider is a dev-only fallback that serves files
+  from the API's own disk.
+
 ## Testing
 
 Four levels, per the project's V&V Plan (`docs/vv/`, not committed; see the

@@ -10,7 +10,7 @@ import { PaymentMethodModal } from '../components/PaymentMethodModal'
 import type { CurrentUser, PaymentMethodInfo, SubscriptionInfo, Tier } from '../api/types'
 
 function ProfileSection() {
-  const { token } = useAuth()
+  const { token, updateUser } = useAuth()
   const [profile, setProfile] = useState<CurrentUser | null>(null)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -35,6 +35,7 @@ function ProfileSection() {
     try {
       const updated = await updateProfile({ displayName, email, currentPassword }, token)
       setProfile(updated)
+      updateUser({ displayName: updated.displayName, email: updated.email })
       setCurrentPassword('')
       setSuccess(true)
     } catch (err) {

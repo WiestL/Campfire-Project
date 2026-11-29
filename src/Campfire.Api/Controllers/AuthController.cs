@@ -3,6 +3,7 @@ using Campfire.Api.Dtos;
 using Campfire.Api.Models;
 using Campfire.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Campfire.Api.Controllers;
@@ -42,6 +43,7 @@ public class AuthController(CampfireDbContext db, IJwtTokenService tokenService)
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
         var emailNormalized = request.Email.Trim().ToLowerInvariant();

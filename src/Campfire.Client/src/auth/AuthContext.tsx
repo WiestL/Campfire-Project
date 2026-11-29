@@ -16,6 +16,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, displayName: string, role: UserRole) => Promise<void>
   logout: () => void
+  updateUser: (patch: Partial<Pick<AuthUser, 'displayName' | 'email'>>) => void
 }
 
 const STORAGE_KEY = 'campfire.auth'
@@ -70,6 +71,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  // Profile edits (ProfileSection) only update the server record and that
+  // form's own local state; the navbar and anywhere else reads `user` from
+  // here, which was otherwise cached from login/register time and never
+  // refreshed, so a renamed display name wouldn't show up until the user
+  // logged out and back in. Found by the account-settings system test.
+  const updateUser = useCallback((patch: Partial<Pick<AuthUser, 'displayName' | 'email'>>) => {
+    setUser((current) => {
+      if (!current || !token) return current
+      const next = { ...current, ...patch }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ token, user: next }))
+      return next
+    })
+  }, [token])
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
     token,
@@ -77,7 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
-  }), [user, token, login, register, logout])
+    updateUser,
+  }), [user, token, login, register, logout, updateUser])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

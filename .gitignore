@@ -14,7 +14,9 @@ dist-ssr/
 
 # Generated meeting handouts and course/status documents
 *.pdf
-docs/
+docs/*
+# ...except the end-user guides, which are a real in-repo deliverable
+!docs/guides/
 
 # Locally uploaded media (dev-only LocalMediaStorage fallback, served by MediaController)
 src/Campfire.Api/wwwroot/media/*
