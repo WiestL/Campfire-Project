@@ -1,5 +1,6 @@
 import { useAuth } from '../auth/AuthContext'
 import { NavBar } from '../components/NavBar'
+import { Feed } from '../components/Feed'
 
 export function AdminDashboard() {
   const { user } = useAuth()
@@ -30,6 +31,13 @@ export function AdminDashboard() {
             <p className="placeholder">Not yet built</p>
           </article>
         </section>
+
+        {/* The API already grants Admin full, unlocked visibility into every
+            tier-gated post (REQ-007); this was built server-side but never
+            actually surfaced anywhere for an Admin to see, found while
+            refreshing the Acceptance test cases. */}
+        <h2 className="feed-heading">Platform feed (all content, unlocked)</h2>
+        <Feed />
       </div>
     </>
   )
