@@ -132,7 +132,7 @@ development and grading. To run it as a long-lived deployment rather than
 ## Testing
 
 Four levels, per the project's V&V Plan (`docs/vv/`, not committed; see the
-term project submission). Status and current metrics: `tests/Week11-ProgressCheck.md`.
+term project submission).
 
 ### Unit tests
 
